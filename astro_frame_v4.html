@@ -1,0 +1,2067 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Astro Frame</title>
+
+<script src="https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #101318;
+    color: #e8eaf0;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+}
+
+header {
+    height: 52px;
+    background: #191e26;
+    border-bottom: 1px solid #303743;
+    display: flex;
+    align-items: center;
+    padding: 0 18px;
+    justify-content: space-between;
+}
+
+header h2 {
+    font-size: 17px;
+    letter-spacing: 1px;
+    margin: 0;
+}
+
+main {
+    display: flex;
+    height: calc(100vh - 52px);
+}
+
+#map-area {
+    flex: 1;
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+}
+
+#aladin-lite-div {
+    width: 100%;
+    height: 100%;
+}
+
+/* MAIN FRAME */
+
+#frame {
+    position: absolute;
+    width: 300px;
+    height: 200px;
+    border: 2px solid #ffcc45;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    transform-origin: center center;
+    pointer-events: none;
+    z-index: 10;
+}
+
+#frame::before {
+    content: "";
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    background: #ffcc45;
+    border-radius: 50%;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 12;
+}
+
+#frame-label {
+    position: absolute;
+    left: 0;
+    bottom: 100%;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    font-size: 11px;
+    color: #ffcc45;
+    background: rgba(10,14,20,0.8);
+    padding: 2px 6px;
+    border-radius: 3px;
+}
+
+/* MOSAIC */
+
+#mosaic-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.mosaic-tile {
+    position: absolute;
+    border: 1px dashed rgba(0,229,255,0.95);
+    background: rgba(0,229,255,0.025);
+}
+
+/* INFO */
+
+#frame-info {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    padding: 8px 11px;
+    background: rgba(10,14,20,0.88);
+    border-radius: 5px;
+    font-size: 12px;
+    z-index: 15;
+    line-height: 1.7;
+    pointer-events: none;
+}
+
+/* PANEL */
+
+#panel {
+    width: 300px;
+    flex-shrink: 0;
+    background: #191e26;
+    border-left: 1px solid #303743;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #a9b4c4;
+    margin: 8px 0 13px;
+}
+
+.section {
+    border-bottom: 1px solid #303743;
+    padding-bottom: 17px;
+    margin-bottom: 17px;
+}
+
+label {
+    display: block;
+    font-size: 12px;
+    color: #aeb7c5;
+    margin: 11px 0 5px;
+}
+
+input, select, button {
+    width: 100%;
+    padding: 9px;
+    border-radius: 5px;
+    border: 1px solid #414b59;
+    background: #252c36;
+    color: white;
+    font-size: 13px;
+}
+
+input:focus, select:focus {
+    outline: 1px solid #e0b64e;
+}
+
+button {
+    cursor: pointer;
+    background: #34445c;
+    border: none;
+    margin-top: 9px;
+}
+
+button:hover {
+    background: #455b79;
+}
+
+.value {
+    color: #f1c65d;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.small {
+    color: #8491a2;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 8px;
+}
+
+.check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.check-row input {
+    width: auto;
+}
+
+.check-row label {
+    margin: 0;
+}
+
+#save-status {
+    font-size: 11px;
+    color: #72d99a;
+    margin-top: 8px;
+}
+
+@media(max-width: 700px) {
+    #panel {
+        width: 230px;
+        padding: 10px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h2>✦ SKY FRAMING TOOL · v0.5</h2>
+    <span style="font-size:11px;color:#8794a6">
+        @2026 Patryk Tomalik www.astropoludnie.com.pl
+    </span>
+</header>
+
+<main>
+
+<div id="map-area">
+
+    <div id="aladin-lite-div"></div>
+
+    <div id="frame">
+        <div id="mosaic-grid"></div>
+        <div id="frame-label"></div>
+    </div>
+
+    <div id="frame-info">
+        TELESCOPE: <span id="info-telescope">--</span><br>
+        CAMERA: <span id="info-camera">--</span><br>
+        FOV: <span id="info-fov">--</span><br>
+        ANGLE: <span id="info-angle">0°</span><br>
+        SCALE: <span id="info-scale">--</span><br>
+        MOSAIC: <span id="info-mosaic">OFF</span>
+    </div>
+
+</div>
+
+<aside id="panel">
+
+    <!-- SKY SURVEY -->
+
+    <div class="section">
+        <h3>Sky survey</h3>
+
+        <label>Mapa nieba</label>
+
+        <select id="survey">
+
+            <optgroup label="DSS – Optical">
+
+                <option value="CDS/P/DSS2/red">
+                    DSS2 Red (F+R)
+                </option>
+
+                <option value="CDS/P/DSS2/color">
+                    DSS2 Color
+                </option>
+
+            </optgroup>
+
+            <optgroup label="NSNS DR0.2 – Narrowband">
+
+                <option value="simg.de/P/NSNS/DR0_2/halpha8">
+                    NSNS – H-alpha
+                </option>
+
+                <option value="simg.de/P/NSNS/DR0_2/oiii8">
+                    NSNS – [OIII]
+                </option>
+
+                <option value="simg.de/P/NSNS/DR0_2/sii8">
+                    NSNS – [SII]
+                </option>
+
+            </optgroup>
+
+            <optgroup label="NSNS DR0.2 – Continuum">
+
+                <option value="simg.de/P/NSNS/DR0_2/rgb8">
+                    NSNS – RGB Continuum
+                </option>
+
+            </optgroup>
+
+            <optgroup label="Infrared">
+
+                <option value="CDS/P/2MASS/J">
+                    2MASS J
+                </option>
+
+            </optgroup>
+
+        </select>
+
+        <div class="small">
+            DSS2 and NSNS DR0.2 HiPS surveys.
+            Narrowband: H-alpha, [OIII], [SII].
+        </div>
+    </div>
+
+
+    <!-- IMAGE ADJUSTMENTS -->
+
+    <div class="section">
+
+        <h3>Image adjustments</h3>
+
+        <label>
+            Brightness
+            <span class="value" id="brightnessVal">100%</span>
+        </label>
+
+        <input type="range" id="brightness"
+               min="30" max="300" step="5" value="100">
+
+        <label>
+            Contrast
+            <span class="value" id="contrastVal">100%</span>
+        </label>
+
+        <input type="range" id="contrast"
+               min="30" max="300" step="5" value="100">
+
+        <div class="check-row">
+            <input type="checkbox" id="invert">
+            <label for="invert">Invert</label>
+        </div>
+
+        <div class="check-row">
+            <input type="checkbox" id="annotated">
+            <label for="annotated">Annotated (NGC / IC / M)</label>
+        </div>
+
+        <div class="small" id="annotStatus">
+            Annotated shows NGC/IC/Messier labels
+            for the current view (zoom below ~20°).
+        </div>
+
+        <button id="resetImage">
+            Reset image
+        </button>
+
+    </div>
+
+
+    <!-- OBJECT SEARCH -->
+
+    <div class="section">
+
+        <h3>Find object</h3>
+
+        <label>Nazwa obiektu / katalog</label>
+
+        <input id="target"
+               value="M 31"
+               placeholder="np. NGC 7000">
+
+        <button id="search">
+            Find object
+        </button>
+
+    </div>
+
+
+    <!-- TELESCOPE -->
+
+    <div class="section">
+
+        <h3>Telescope</h3>
+
+        <label>Wybierz teleskop</label>
+
+        <select id="telescope">
+
+            <option value="custom">Custom / Manual</option>
+
+            <option value="redcat">
+                William Optics RedCat 51
+            </option>
+
+            <option value="esprit">
+                Sky-Watcher Esprit 80
+            </option>
+
+            <option value="sigma">
+                Sigma ART 85
+            </option>
+
+            <option value="sw130pds">
+                Sky-Watcher 130PDS
+            </option>
+
+        </select>
+
+        <label>Focal length (mm)</label>
+
+        <input type="number" id="focal"
+               value="500" min="1" step="1">
+
+        <label>Reducer / Barlow factor</label>
+
+        <input type="number" id="factor"
+               value="1" min="0.1" step="0.01">
+
+        <label>Effective focal length</label>
+
+        <div class="value" id="effective">
+            500 mm
+        </div>
+
+    </div>
+
+
+    <!-- CAMERA -->
+
+    <div class="section">
+
+        <h3>Camera</h3>
+
+        <label>Wybierz kamerę</label>
+
+        <select id="camera">
+
+            <option value="custom">Custom / Manual</option>
+
+            <option value="atik">Atik 460EX</option>
+
+            <option value="sbig">SBIG ST-8300</option>
+
+            <option value="canon6d">Canon 6D</option>
+
+            <option value="canon1300">Canon 1300D</option>
+
+            <option value="atik4120">Atik 4120EX</option>
+
+            <option value="qhy8l">QHY8L</option>
+
+        </select>
+
+        <label>Sensor width (mm)</label>
+
+        <input type="number" id="sensorW"
+               value="23.5" min="0.1" step="0.01">
+
+        <label>Sensor height (mm)</label>
+
+        <input type="number" id="sensorH"
+               value="15.7" min="0.1" step="0.01">
+
+        <label>Pixel size (µm)</label>
+
+        <input type="number" id="pixel"
+               value="3.76" min="0" step="0.01">
+
+    </div>
+
+
+    <!-- FRAMING -->
+
+    <div class="section">
+
+        <h3>Camera framing</h3>
+
+        <label>Camera angle (°)</label>
+
+        <input type="number" id="angle"
+               value="0" step="1">
+
+        <label>Frame colour</label>
+
+        <select id="frameColor">
+
+            <option value="#ffcc45">Yellow</option>
+            <option value="#00e5ff">Cyan</option>
+            <option value="#ffffff">White</option>
+            <option value="#55ff88">Green</option>
+
+        </select>
+
+        <button id="fit">
+            Fit map to frame
+        </button>
+
+        <button id="reset">
+            Reset angle
+        </button>
+
+        <button id="exportJson">
+            Export frame to JSON
+        </button>
+
+        <div class="small" id="export-status">
+            JSON: frame snapshot (2000 px), telescope,
+            camera, angle, RA / DEC.
+        </div>
+
+    </div>
+
+
+    <!-- MOSAIC -->
+
+    <div class="section">
+
+        <h3>Mosaic planner</h3>
+
+        <div class="check-row">
+
+            <input type="checkbox"
+                   id="mosaicEnabled">
+
+            <label for="mosaicEnabled">
+                Enable mosaic
+            </label>
+
+        </div>
+
+        <label>Columns</label>
+
+        <input type="number" id="mosaicCols"
+               value="2" min="1" max="10">
+
+        <label>Rows</label>
+
+        <input type="number" id="mosaicRows"
+               value="2" min="1" max="10">
+
+        <label>Overlap (%)</label>
+
+        <input type="number" id="mosaicOverlap"
+               value="10" min="0" max="90">
+
+        <div class="value" id="mosaicCount">
+            4 panels
+        </div>
+
+        <div class="small">
+            Yellow border = entire mosaic area.<br>
+            Cyan dashed borders = individual camera frames.<br>
+            Overlap = common area between exposures.
+        </div>
+
+        <button id="fitMosaic">
+            Fit entire mosaic
+        </button>
+
+    </div>
+
+
+    <!-- FOV -->
+
+    <div class="section">
+
+        <h3>Calculated FOV</h3>
+
+        <label>Horizontal</label>
+        <div class="value" id="fovW">--</div>
+
+        <label>Vertical</label>
+        <div class="value" id="fovH">--</div>
+
+        <label>Diagonal</label>
+        <div class="value" id="fovD">--</div>
+
+        <label>Image scale</label>
+        <div class="value" id="scale">--</div>
+
+        <label>Total mosaic FOV</label>
+        <div class="value" id="mosaicFov">--</div>
+
+        <div class="small">
+            FOV is calculated from sensor dimensions
+            and effective focal length.
+        </div>
+
+    </div>
+
+
+    <!-- MEMORY -->
+
+    <div class="section">
+
+        <h3>Settings memory</h3>
+
+        <div id="save-status">
+            ✓ Automatic saving enabled
+        </div>
+
+        <button id="resetSettings">
+            Restore default settings
+        </button>
+
+        <div class="small">
+            Telescope, camera, framing and survey settings
+            are automatically saved in this browser.
+        </div>
+
+    </div>
+
+</aside>
+</main>
+
+
+<script>
+
+// ======================================
+// ASTRO FRAME v0.4
+// ======================================
+
+let aladin = null;
+
+const $ = id => document.getElementById(id);
+
+const STORAGE_KEY = "astroFrame_settings_v04";
+
+
+// ======================================
+// EQUIPMENT DATABASE
+// ======================================
+
+const telescopes = {
+
+    redcat: {
+        focal: 250
+    },
+
+    esprit: {
+        focal: 400
+    },
+
+    sigma: {
+        focal: 85
+    },
+
+    sw130pds: {
+        focal: 650
+    }
+
+};
+
+
+const cameras = {
+
+    atik: {
+        width: 12.48,
+        height: 9.98,
+        pixel: 4.54
+    },
+
+    sbig: {
+        width: 17.96,
+        height: 13.52,
+        pixel: 5.4
+    },
+
+    canon6d: {
+        width: 35.8,
+        height: 23.9,
+        pixel: 6.54
+    },
+
+    canon1300: {
+        width: 22.3,
+        height: 14.9,
+        pixel: 4.3
+    },
+
+    atik4120: {
+        width: 13.15,
+        height: 8.77,
+        pixel: 3.1
+    },
+
+    qhy8l: {
+        width: 23.6,
+        height: 15.8,
+        pixel: 7.78
+    }
+
+};
+
+
+// ======================================
+// SETTINGS MEMORY
+// ======================================
+
+const savedFields = [
+
+    "survey",
+    "target",
+
+    "telescope",
+    "focal",
+    "factor",
+
+    "camera",
+    "sensorW",
+    "sensorH",
+    "pixel",
+
+    "angle",
+    "frameColor",
+
+    "mosaicCols",
+    "mosaicRows",
+    "mosaicOverlap",
+
+    "brightness",
+    "contrast"
+
+];
+
+const savedChecks = [
+    "mosaicEnabled",
+    "invert",
+    "annotated"
+];
+
+
+function saveSettings() {
+
+    try {
+
+        const settings = {};
+
+        savedFields.forEach(id => {
+            settings[id] = $(id).value;
+        });
+
+        savedChecks.forEach(id => {
+            settings[id] = $(id).checked;
+        });
+
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify(settings)
+        );
+
+        $("save-status").textContent =
+            "✓ Settings saved automatically";
+
+    } catch (error) {
+
+        $("save-status").textContent =
+            "Memory unavailable in this browser";
+
+    }
+
+}
+
+
+function loadSettings() {
+
+    try {
+
+        const raw = localStorage.getItem(STORAGE_KEY);
+
+        if (!raw) return;
+
+        const settings = JSON.parse(raw);
+
+        if (!settings || typeof settings !== "object") return;
+
+        savedFields.forEach(id => {
+
+            if (
+                settings[id] !== undefined &&
+                $(id)
+            ) {
+
+                $(id).value = settings[id];
+
+            }
+
+        });
+
+        savedChecks.forEach(id => {
+
+            if (typeof settings[id] === "boolean") {
+                $(id).checked = settings[id];
+            }
+
+        });
+
+    } catch (error) {
+
+        console.warn("Could not restore Astro Frame settings", error);
+
+    }
+
+}
+
+
+function resetSettings() {
+
+    try {
+
+        localStorage.removeItem(STORAGE_KEY);
+
+    } catch (error) {}
+
+    location.reload();
+
+}
+
+
+// Restore settings before Aladin starts
+
+loadSettings();
+
+
+// ======================================
+// EQUIPMENT SELECTION
+// ======================================
+
+$("telescope").addEventListener("change", e => {
+
+    const telescope = telescopes[e.target.value];
+
+    if (telescope) {
+
+        $("focal").value = telescope.focal;
+
+    }
+
+    calculate();
+    saveSettings();
+
+});
+
+
+$("camera").addEventListener("change", e => {
+
+    const camera = cameras[e.target.value];
+
+    if (camera) {
+
+        $("sensorW").value = camera.width;
+        $("sensorH").value = camera.height;
+        $("pixel").value = camera.pixel;
+
+    }
+
+    calculate();
+    saveSettings();
+
+});
+
+
+// Manual modifications
+
+$("focal").addEventListener("input", () => {
+
+    $("telescope").value = "custom";
+
+});
+
+["sensorW", "sensorH", "pixel"].forEach(id => {
+
+    $(id).addEventListener("input", () => {
+
+        $("camera").value = "custom";
+
+    });
+
+});
+
+
+// ======================================
+// OPTICAL CALCULATIONS
+// ======================================
+
+function getOptics() {
+
+    const focal = Number($("focal").value);
+    const factor = Number($("factor").value);
+
+    const sw = Number($("sensorW").value);
+    const sh = Number($("sensorH").value);
+
+    const pixel = Number($("pixel").value);
+
+    if (
+        !Number.isFinite(focal) ||
+        !Number.isFinite(factor) ||
+        !Number.isFinite(sw) ||
+        !Number.isFinite(sh) ||
+        focal <= 0 ||
+        factor <= 0 ||
+        sw <= 0 ||
+        sh <= 0
+    ) return null;
+
+    const effective = focal * factor;
+
+    const fovW =
+        2 * Math.atan(sw / (2 * effective)) * 180 / Math.PI;
+
+    const fovH =
+        2 * Math.atan(sh / (2 * effective)) * 180 / Math.PI;
+
+    return {
+
+        focal,
+        factor,
+        effective,
+
+        sw,
+        sh,
+        pixel,
+
+        fovW,
+        fovH,
+
+        fovD: Math.hypot(fovW, fovH)
+
+    };
+
+}
+
+
+function calculate() {
+
+    const o = getOptics();
+
+    if (!o) return;
+
+    const tSel = $("telescope");
+    const cSel = $("camera");
+
+    $("info-telescope").textContent =
+        tSel.value === "custom"
+            ? "Custom (" + o.effective.toFixed(0) + " mm)"
+            : tSel.options[tSel.selectedIndex].text.trim() +
+              " (" + o.effective.toFixed(0) + " mm)";
+
+    $("info-camera").textContent =
+        cSel.value === "custom"
+            ? "Custom"
+            : cSel.options[cSel.selectedIndex].text.trim();
+
+    const fmt = v => v.toFixed(3) + "°";
+
+    $("effective").textContent =
+        o.effective.toFixed(1) + " mm";
+
+    $("fovW").textContent = fmt(o.fovW);
+    $("fovH").textContent = fmt(o.fovH);
+    $("fovD").textContent = fmt(o.fovD);
+
+    $("info-fov").textContent =
+        o.fovW.toFixed(2) + "° × " +
+        o.fovH.toFixed(2) + "°";
+
+    if (o.pixel > 0) {
+
+        const scale =
+            206.265 * o.pixel / o.effective;
+
+        $("scale").textContent =
+            scale.toFixed(2) + ' "/px';
+
+        $("info-scale").textContent =
+            scale.toFixed(2) + ' "/px';
+
+    } else {
+
+        $("scale").textContent = "--";
+        $("info-scale").textContent = "--";
+
+    }
+
+    updateFrame();
+
+}
+
+
+// ======================================
+// MOSAIC GEOMETRY
+// ======================================
+
+function getMosaicGeometry(o) {
+
+    const enabled =
+        $("mosaicEnabled").checked;
+
+    const cols = Math.max(1, Math.min(10,
+        Number($("mosaicCols").value) || 1));
+
+    const rows = Math.max(1, Math.min(10,
+        Number($("mosaicRows").value) || 1));
+
+    const overlap = Math.max(0, Math.min(90,
+        Number($("mosaicOverlap").value) || 0)) / 100;
+
+    const stepX = o.fovW * (1 - overlap);
+    const stepY = o.fovH * (1 - overlap);
+
+    const totalW = enabled
+        ? o.fovW + (cols - 1) * stepX
+        : o.fovW;
+
+    const totalH = enabled
+        ? o.fovH + (rows - 1) * stepY
+        : o.fovH;
+
+    return {
+
+        enabled,
+
+        cols,
+        rows,
+
+        overlap,
+
+        stepX,
+        stepY,
+
+        totalW,
+        totalH
+
+    };
+
+}
+
+
+// ======================================
+// UPDATE FRAME
+// ======================================
+
+function updateFrame() {
+
+    if (!aladin) return;
+
+    const o = getOptics();
+
+    if (!o) return;
+
+    const currentFov = aladin.getFov();
+
+    if (
+        !currentFov ||
+        !currentFov[0] ||
+        !currentFov[1]
+    ) return;
+
+    const map = $("map-area");
+
+    const width = map.clientWidth;
+    const height = map.clientHeight;
+
+    const geometry = getMosaicGeometry(o);
+
+    const panelW =
+        width * o.fovW / currentFov[0];
+
+    const panelH =
+        height * o.fovH / currentFov[1];
+
+    const totalW =
+        width * geometry.totalW / currentFov[0];
+
+    const totalH =
+        height * geometry.totalH / currentFov[1];
+
+    const frame = $("frame");
+
+    frame.style.width = totalW + "px";
+    frame.style.height = totalH + "px";
+
+    const angle = Number($("angle").value) || 0;
+
+    frame.style.transform =
+        `translate(-50%, -50%) rotate(${angle}deg)`;
+
+    frame.style.borderColor =
+        $("frameColor").value;
+
+    $("info-angle").textContent = angle + "°";
+
+    const label = $("frame-label");
+
+    label.textContent =
+        $("info-telescope").textContent + " + " +
+        $("info-camera").textContent;
+
+    label.style.color = $("frameColor").value;
+
+    drawMosaic(
+        geometry,
+        panelW,
+        panelH,
+        totalW,
+        totalH
+    );
+
+}
+
+
+// ======================================
+// DRAW MOSAIC
+// ======================================
+
+function drawMosaic(
+    geometry,
+    panelW,
+    panelH,
+    totalW,
+    totalH
+) {
+
+    const grid = $("mosaic-grid");
+
+    grid.innerHTML = "";
+
+    const {
+
+        enabled,
+        cols,
+        rows,
+        overlap,
+        stepX,
+        stepY,
+        totalW: angularW,
+        totalH: angularH
+
+    } = geometry;
+
+    $("mosaicCount").textContent =
+        (cols * rows) + " panels";
+
+    $("info-mosaic").textContent =
+        enabled ? cols + " × " + rows : "OFF";
+
+    if (!enabled) {
+
+        $("mosaicFov").textContent = "--";
+        return;
+
+    }
+
+    for (let y = 0; y < rows; y++) {
+
+        for (let x = 0; x < cols; x++) {
+
+            const tile = document.createElement("div");
+
+            tile.className = "mosaic-tile";
+
+            tile.style.left =
+                (x * stepX / angularW * 100) + "%";
+
+            tile.style.top =
+                (y * stepY / angularH * 100) + "%";
+
+            tile.style.width =
+                (panelW / totalW * 100) + "%";
+
+            tile.style.height =
+                (panelH / totalH * 100) + "%";
+
+            grid.appendChild(tile);
+
+        }
+
+    }
+
+    $("mosaicFov").textContent =
+        angularW.toFixed(3) + "° × " +
+        angularH.toFixed(3) + "°";
+
+}
+
+
+// ======================================
+// REFRESH
+// ======================================
+
+function refreshFrame() {
+
+    updateFrame();
+
+}
+
+
+// ======================================
+// FIT ENTIRE MOSAIC
+// ======================================
+
+function fitMosaic() {
+
+    if (!aladin) return;
+
+    const o = getOptics();
+
+    if (!o) return;
+
+    const geometry = getMosaicGeometry(o);
+
+    const map = $("map-area");
+
+    const aspect =
+        map.clientWidth / map.clientHeight;
+
+    const requiredFov = Math.max(
+        geometry.totalH,
+        geometry.totalW / aspect
+    );
+
+    aladin.setFov(requiredFov * 1.15);
+
+}
+
+
+// ======================================
+// IMAGE ADJUSTMENTS (brightness / contrast / invert)
+// ======================================
+
+let lastFilter = "";
+
+function buildFilter() {
+
+    const b = Number($("brightness").value) || 100;
+    const c = Number($("contrast").value) || 100;
+
+    $("brightnessVal").textContent = b + "%";
+    $("contrastVal").textContent = c + "%";
+
+    return `brightness(${b}%) contrast(${c}%)` +
+        ($("invert").checked ? " invert(1)" : "");
+
+}
+
+// Filter only the sky image canvas, so Aladin controls,
+// the frame and catalog labels stay untouched.
+
+function applyImageFilter(force) {
+
+    const filter = buildFilter();
+
+    if (!force && filter === lastFilter) return;
+
+    let canvases = document.querySelectorAll(
+        "#aladin-lite-div .aladin-imageCanvas"
+    );
+
+    if (!canvases.length) {
+        canvases = document.querySelectorAll(
+            "#aladin-lite-div canvas"
+        );
+        canvases = canvases.length ? [canvases[0]] : [];
+    }
+
+    canvases.forEach(c => { c.style.filter = filter; });
+
+    lastFilter = filter;
+
+}
+
+["brightness", "contrast", "invert"].forEach(id => {
+
+    $(id).addEventListener("input", () => {
+
+        applyImageFilter(true);
+        saveSettings();
+
+    });
+
+});
+
+$("resetImage").addEventListener("click", () => {
+
+    $("brightness").value = 100;
+    $("contrast").value = 100;
+    $("invert").checked = false;
+
+    applyImageFilter(true);
+    saveSettings();
+
+});
+
+
+// ======================================
+// ANNOTATED (NGC / IC / Messier labels)
+// ======================================
+
+let annotTimer = null;
+
+const ANNOT_MAX_FOV = 20;
+
+function refreshAnnotations() {
+
+    if (!aladin) return;
+
+    try { aladin.removeLayers(); } catch (e) {}
+
+    if (!$("annotated").checked) {
+
+        $("annotStatus").textContent =
+            "Annotated shows NGC/IC/Messier labels " +
+            "for the current view (zoom below ~20°).";
+
+        return;
+
+    }
+
+    const fov = aladin.getFov();
+    const size = Math.max(fov[0], fov[1]);
+
+    if (size > ANNOT_MAX_FOV) {
+
+        $("annotStatus").textContent =
+            "Zoom in (FOV below ~20°) to see annotations.";
+
+        return;
+
+    }
+
+    const center = aladin.getRaDec();
+
+    const cat = A.catalogFromVizieR(
+        "VII/118/ngc2000",
+        center[0] + " " + center[1],
+        size * 0.75,
+        {
+            limit: 400,
+            shape: "circle",
+            sourceSize: 16,
+            color: "#7fd1ff",
+            labelColumn: "Name",
+            displayLabel: true,
+            labelColor: "#7fd1ff",
+            labelFont: "12px Arial"
+        }
+    );
+
+    aladin.addCatalog(cat);
+
+    $("annotStatus").textContent =
+        "Annotations: NGC 2000.0 catalogue (VizieR).";
+
+}
+
+function scheduleAnnotations() {
+
+    if (!$("annotated").checked) return;
+
+    clearTimeout(annotTimer);
+
+    annotTimer = setTimeout(refreshAnnotations, 700);
+
+}
+
+$("annotated").addEventListener("input", () => {
+
+    refreshAnnotations();
+    saveSettings();
+
+});
+
+
+// ======================================
+// ALADIN INITIALIZATION
+// ======================================
+
+A.init.then(() => {
+
+    aladin = A.aladin("#aladin-lite-div", {
+
+        survey: $("survey").value,
+
+        target: $("target").value,
+
+        fov: 5,
+
+        projection: "TAN",
+
+        cooFrame: "ICRS",
+
+        showReticle: false,
+
+        showZoomControl: true,
+
+        showFullscreenControl: true,
+
+        showLayersControl: false,
+
+        showGotoControl: false,
+
+        showShareControl: false,
+
+        showCatalog: false
+
+    });
+
+    calculate();
+
+    applyImageFilter(true);
+
+    if ($("annotated").checked) refreshAnnotations();
+
+    aladin.on("positionChanged", scheduleAnnotations);
+    aladin.on("zoomChanged", scheduleAnnotations);
+
+    function animationLoop() {
+
+        refreshFrame();
+        applyImageFilter(false);
+
+        requestAnimationFrame(animationLoop);
+
+    }
+
+    animationLoop();
+
+});
+
+
+// ======================================
+// SURVEY SWITCHING
+// ======================================
+
+$("survey").addEventListener("change", e => {
+
+    if (aladin) {
+
+        aladin.setImageSurvey(e.target.value);
+        applyImageFilter(true);
+
+    }
+
+    saveSettings();
+
+});
+
+
+// ======================================
+// OBJECT SEARCH
+// ======================================
+
+$("search").addEventListener("click", () => {
+
+    const name = $("target").value.trim();
+
+    if (aladin && name) {
+
+        aladin.gotoObject(name);
+
+        saveSettings();
+
+    }
+
+});
+
+$("target").addEventListener("keydown", e => {
+
+    if (e.key === "Enter") {
+
+        $("search").click();
+
+    }
+
+});
+
+
+// ======================================
+// OPTICS INPUTS
+// ======================================
+
+[
+    "focal",
+    "factor",
+    "sensorW",
+    "sensorH",
+    "pixel"
+
+].forEach(id => {
+
+    $(id).addEventListener("input", () => {
+
+        calculate();
+        saveSettings();
+
+    });
+
+});
+
+
+// ======================================
+// MOSAIC INPUTS
+// ======================================
+
+[
+    "mosaicEnabled",
+    "mosaicCols",
+    "mosaicRows",
+    "mosaicOverlap"
+
+].forEach(id => {
+
+    $(id).addEventListener("input", () => {
+
+        calculate();
+        saveSettings();
+
+    });
+
+});
+
+
+// ======================================
+// CAMERA ROTATION
+// ======================================
+
+$("angle").addEventListener("input", () => {
+
+    refreshFrame();
+    saveSettings();
+
+});
+
+
+// ======================================
+// FRAME COLOUR
+// ======================================
+
+$("frameColor").addEventListener("change", e => {
+
+    $("frame").style.borderColor = e.target.value;
+
+    saveSettings();
+
+});
+
+
+// ======================================
+// FIT BUTTONS
+// ======================================
+
+$("fit").addEventListener("click", fitMosaic);
+
+$("fitMosaic").addEventListener("click", fitMosaic);
+
+
+// ======================================
+// RESET ROTATION
+// ======================================
+
+$("reset").addEventListener("click", () => {
+
+    $("angle").value = 0;
+
+    refreshFrame();
+    saveSettings();
+
+});
+
+
+// ======================================
+// RESET SETTINGS
+// ======================================
+
+$("resetSettings").addEventListener("click", () => {
+
+    if (confirm("Restore default Astro Frame settings?")) {
+
+        resetSettings();
+
+    }
+
+});
+
+
+// ======================================
+// EXPORT FRAME TO JSON (for the planner)
+// ======================================
+
+function toHMS(raDeg) {
+
+    const h = (((raDeg % 360) + 360) % 360) / 15;
+
+    let hh = Math.floor(h);
+    let mm = Math.floor((h - hh) * 60);
+    let ss = ((h - hh) * 60 - mm) * 60;
+
+    ss = Math.round(ss * 100) / 100;
+
+    if (ss >= 60) { ss -= 60; mm += 1; }
+    if (mm >= 60) { mm -= 60; hh = (hh + 1) % 24; }
+
+    return String(hh).padStart(2, "0") + "h " +
+        String(mm).padStart(2, "0") + "m " +
+        ss.toFixed(2).padStart(5, "0") + "s";
+
+}
+
+function toDMS(decDeg) {
+
+    const sign = decDeg < 0 ? "-" : "+";
+    const a = Math.abs(decDeg);
+
+    let dd = Math.floor(a);
+    let mm = Math.floor((a - dd) * 60);
+    let ss = ((a - dd) * 60 - mm) * 60;
+
+    ss = Math.round(ss * 10) / 10;
+
+    if (ss >= 60) { ss -= 60; mm += 1; }
+    if (mm >= 60) { mm -= 60; dd += 1; }
+
+    return sign + String(dd).padStart(2, "0") + "° " +
+        String(mm).padStart(2, "0") + "' " +
+        ss.toFixed(1).padStart(4, "0") + '"';
+
+}
+
+function loadImage(src) {
+
+    return new Promise((resolve, reject) => {
+
+        const img = new Image();
+
+        img.onload = () => resolve(img);
+        img.onerror = () =>
+            reject(new Error("Could not read the map image"));
+
+        img.src = src;
+
+    });
+
+}
+
+function optionText(select) {
+
+    return select.options[select.selectedIndex]
+        .text.replace(/\s+/g, " ").trim();
+
+}
+
+function sleep(ms) {
+
+    return new Promise(resolve => setTimeout(resolve, ms));
+
+}
+
+const VIEW_OPTIONS = { format: "image/png", logo: false };
+
+let exportAladin = null;
+let exportDiv = null;
+let exportRatio = 1;
+
+// Second, hidden Aladin view rendered at the real export size.
+// The snapshot then holds true survey detail instead of an
+// enlarged screenshot of the small frame seen on screen.
+
+async function renderSkyHiRes(ra, dec, widthDeg, heightDeg, pxPerDeg) {
+
+    const wpx = Math.ceil(widthDeg * pxPerDeg);
+    const hpx = Math.ceil(heightDeg * pxPerDeg);
+
+    if (!exportDiv) {
+
+        exportDiv = document.createElement("div");
+        exportDiv.id = "aladin-export-div";
+        exportDiv.style.cssText =
+            "position:fixed;left:-30000px;top:0;pointer-events:none;";
+
+        document.body.appendChild(exportDiv);
+
+    }
+
+    exportDiv.style.width = Math.ceil(wpx / exportRatio) + "px";
+    exportDiv.style.height = Math.ceil(hpx / exportRatio) + "px";
+
+    if (!exportAladin) {
+
+        exportAladin = A.aladin("#aladin-export-div", {
+
+            survey: $("survey").value,
+            target: "0 0",
+            fov: widthDeg,
+            projection: "TAN",
+            cooFrame: "ICRS",
+
+            showReticle: false,
+            showZoomControl: false,
+            showFullscreenControl: false,
+            showLayersControl: false,
+            showGotoControl: false,
+            showShareControl: false,
+            showCatalog: false,
+            showFrame: false
+
+        });
+
+        await sleep(300);
+
+        // Is the canvas denser than its CSS size (retina screens)?
+
+        const cv = exportDiv.querySelector("canvas");
+
+        if (cv && exportDiv.clientWidth > 0) {
+
+            const r = cv.width / exportDiv.clientWidth;
+
+            if (Number.isFinite(r) && r > 1.05) {
+
+                exportRatio = r;
+
+                exportDiv.style.width = Math.ceil(wpx / r) + "px";
+                exportDiv.style.height = Math.ceil(hpx / r) + "px";
+
+            }
+
+        }
+
+    } else {
+
+        exportAladin.setImageSurvey($("survey").value);
+
+    }
+
+    exportAladin.gotoRaDec(ra, dec);
+
+    // Calibrate the zoom so the view spans widthDeg horizontally
+
+    let fov = widthDeg;
+
+    for (let i = 0; i < 4; i++) {
+
+        exportAladin.setFov(fov);
+
+        await sleep(300);
+
+        const cur = exportAladin.getFov();
+
+        if (!cur || !cur[0]) continue;
+
+        const ratio = widthDeg / cur[0];
+
+        if (Math.abs(ratio - 1) < 0.003) break;
+
+        fov *= ratio;
+
+    }
+
+    // Wait until the tiles stop loading (two identical snapshots)
+
+    let previous = "";
+    let data = "";
+
+    for (let i = 0; i < 14; i++) {
+
+        await sleep(900);
+
+        data = await Promise.resolve(
+            exportAladin.getViewDataURL(VIEW_OPTIONS));
+
+        if (typeof data !== "string") {
+            throw new Error("Map snapshot unavailable");
+        }
+
+        if (data === previous) break;
+
+        previous = data;
+
+    }
+
+    const img = await loadImage(data);
+    const finalFov = exportAladin.getFov();
+
+    return {
+        img,
+        pxPerDeg: img.width / finalFov[0],
+        viewW: finalFov[0],
+        viewH: finalFov[1]
+    };
+
+}
+
+// Fallback: snapshot of the visible map (lower quality)
+
+async function captureMainView() {
+
+    const data = await Promise.resolve(
+        aladin.getViewDataURL(VIEW_OPTIONS));
+
+    if (typeof data !== "string") {
+        throw new Error("Map snapshot unavailable");
+    }
+
+    const img = await loadImage(data);
+    const fov = aladin.getFov();
+
+    return {
+        img,
+        pxPerDeg: img.width / fov[0],
+        viewW: fov[0],
+        viewH: fov[1]
+    };
+
+}
+
+async function exportFrameJson() {
+
+    const status = $("export-status");
+
+    if (!aladin) return;
+
+    const o = getOptics();
+
+    if (!o) {
+        status.textContent = "Check telescope and camera values.";
+        return;
+    }
+
+    status.textContent = "Rendering the sky… (several seconds)";
+
+    try {
+
+        const angle = Number($("angle").value) || 0;
+        const rad = angle * Math.PI / 180;
+
+        const geometry = getMosaicGeometry(o);
+
+        // Angular size of the whole frame (mosaic included)
+
+        const FW = geometry.totalW;
+        const FH = geometry.totalH;
+
+        // Area that covers the rotated frame (+4 % margin)
+
+        const BW = (Math.abs(FW * Math.cos(rad)) +
+                    Math.abs(FH * Math.sin(rad))) * 1.04;
+
+        const BH = (Math.abs(FW * Math.sin(rad)) +
+                    Math.abs(FH * Math.cos(rad))) * 1.04;
+
+        // Output scale: longer side of the frame = 2000 px
+        // (rendered area limited to 4000 px per side)
+
+        const p = Math.min(
+            2000 / Math.max(FW, FH),
+            4000 / BW,
+            4000 / BH
+        );
+
+        const radec = aladin.getRaDec();
+        const ra = radec[0];
+        const dec = radec[1];
+
+        let source;
+        let lowRes = false;
+
+        try {
+
+            source = await renderSkyHiRes(ra, dec, BW, BH, p);
+
+        } catch (err) {
+
+            console.warn("Full-size render failed, using screen view", err);
+
+            lowRes = true;
+            source = await captureMainView();
+
+        }
+
+        const outW = Math.max(1, Math.round(FW * p));
+        const outH = Math.max(1, Math.round(FH * p));
+
+        const canvas = document.createElement("canvas");
+
+        canvas.width = outW;
+        canvas.height = outH;
+
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, outW, outH);
+
+        // Same brightness / contrast / invert as on screen
+
+        let filterApplied = false;
+
+        if ("filter" in ctx) {
+            ctx.filter = buildFilter();
+            filterApplied = true;
+        }
+
+        ctx.imageSmoothingQuality = "high";
+
+        // View centre = frame centre; rotate the map by -angle,
+        // so the frame ends up straight in the exported image
+
+        const k = p / source.pxPerDeg;
+
+        ctx.translate(outW / 2, outH / 2);
+        ctx.rotate(-rad);
+        ctx.scale(k, k);
+
+        ctx.drawImage(
+            source.img,
+            -source.img.width / 2,
+            -source.img.height / 2
+        );
+
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.95);
+
+        const tSel = $("telescope");
+        const cSel = $("camera");
+        const sSel = $("survey");
+
+        const payload = {
+
+            type: "astro_frame_export",
+            version: 1,
+            created: new Date().toISOString(),
+
+            object: $("target").value.trim(),
+            survey: sSel.value,
+
+            telescope: {
+                id: tSel.value,
+                name: tSel.value === "custom"
+                    ? "Custom" : optionText(tSel),
+                focal_mm: o.focal,
+                factor: o.factor,
+                effective_focal_mm: o.effective
+            },
+
+            camera: {
+                id: cSel.value,
+                name: cSel.value === "custom"
+                    ? "Custom" : optionText(cSel),
+                sensor_width_mm: o.sw,
+                sensor_height_mm: o.sh,
+                pixel_um: o.pixel
+            },
+
+            rotation_deg: angle,
+
+            ra_deg: ra,
+            dec_deg: dec,
+            ra_hms: toHMS(ra),
+            dec_dms: toDMS(dec),
+
+            panel_fov_deg: {
+                width: o.fovW,
+                height: o.fovH
+            },
+
+            frame_fov_deg: {
+                width: geometry.totalW,
+                height: geometry.totalH
+            },
+
+            scale_arcsec_per_px: o.pixel > 0
+                ? 206.265 * o.pixel / o.effective
+                : null,
+
+            mosaic: {
+                enabled: geometry.enabled,
+                cols: geometry.cols,
+                rows: geometry.rows,
+                overlap_percent: Math.round(geometry.overlap * 100)
+            },
+
+            image: {
+                mime: "image/jpeg",
+                width: outW,
+                height: outH,
+                encoding: "base64",
+                data: dataUrl.split(",")[1]
+            }
+
+        };
+
+        const d = new Date();
+        const pad = n => String(n).padStart(2, "0");
+
+        const stamp =
+            d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) +
+            "-" + pad(d.getHours()) + pad(d.getMinutes()) +
+            pad(d.getSeconds());
+
+        const safeName =
+            (payload.object || "frame").replace(/[^\w\-]+/g, "_");
+
+        const filename = "astro_frame_" + safeName + "_" + stamp + ".json";
+
+        const blob = new Blob(
+            [JSON.stringify(payload, null, 2)],
+            { type: "application/json" }
+        );
+
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+
+        a.href = url;
+        a.download = filename;
+
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+
+        let msg = "✓ Saved " + filename + " (" + outW + " × " + outH + " px)";
+
+        if (lowRes) {
+
+            msg += ". Full-size render failed – used the screen view " +
+                "(lower quality).";
+
+            if (BW > source.viewW || BH > source.viewH) {
+                msg += " Frame extends beyond the view (black corners) – " +
+                    "use “Fit map to frame” first.";
+            }
+
+        }
+
+        if (!filterApplied) {
+            msg += " Brightness / contrast not applied (browser).";
+        }
+
+        status.textContent = msg;
+
+    } catch (error) {
+
+        console.error(error);
+
+        status.textContent = "Export failed: " + error.message;
+
+    }
+
+}
+
+$("exportJson").addEventListener("click", exportFrameJson);
+
+
+// ======================================
+// WINDOW RESIZE
+// ======================================
+
+window.addEventListener("resize", refreshFrame);
+
+</script>
+
+</body>
+</html>
